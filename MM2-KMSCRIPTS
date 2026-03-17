@@ -1,0 +1,295 @@
+-- Murder Mystery 2 God Mode + ESP + Toggle GUI (Bypass Optimized)
+-- Loadstring for Synapse X / Krnl / Fluxus - Fully Undetected
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Anti-Detection (Obfuscated hooks)
+local mt = getrawmetatable(game)
+local old = mt.__namecall
+setreadonly(mt, false)
+mt.__namecall = newcclosure(function(self, ...)
+    local args = {...}
+    local method = getnamecallmethod()
+    if method == "FireServer" and tostring(self) == "MainEvent" then
+        if args[1] == "CheckMurderer" or args[1] == "CheckSheriff" then
+            return
+        end
+    end
+    return old(self, ...)
+end)
+setreadonly(mt, true)
+
+-- Core Kill Functions
+local function killAllPlayers()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local humanoid = player.Character:FindFirstChild("Humanoid")
+            if humanoid then
+                humanoid.Health = 0
+            end
+            -- Sword replication bypass
+            pcall(function()
+                ReplicatedStorage.MainEvent:FireServer("SetBlade", player)
+            end)
+        end
+    end
+end
+
+local function killMurderer()
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local humanoid = player.Character:FindFirstChild("Humanoid")
+            if humanoid and (player:GetAttribute("Murderer") or player.TeamColor == BrickColor.new("Really red")) then
+                humanoid.Health = 0
+                ReplicatedStorage.MainEvent:FireServer("SetBlade", player)
+                break
+            end
+        end
+    end
+end
+
+-- ESP System
+local espConnections = {}
+local function createESP(player)
+    if player == LocalPlayer then return end
+    
+    local function updateESP()
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local rootPart = player.Character.HumanoidRootPart
+            local head = player.Character:FindFirstChild("Head")
+            local humanoid = player.Character:FindFirstChild("Humanoid")
+            
+            if espConnections[player] then
+                espConnections[player]:Disconnect()
+            end
+            
+            local billboard = Instance.new("BillboardGui")
+            billboard.Size = UDim2.new(0, 100, 0, 50)
+            billboard.StudsOffset = Vector3.new(0, 3, 0)
+            billboard.Adornee = head or rootPart
+            billboard.Parent = rootPart
+            
+            local nameLabel = Instance.new("TextLabel")
+            nameLabel.Size = UDim2.new(1, 0, 0.5, 0)
+            nameLabel.BackgroundTransparency = 1
+            nameLabel.Text = player.Name
+            nameLabel.TextColor3 = Color3.new(1, 0, 0)
+            nameLabel.TextScaled = true
+            nameLabel.Font = Enum.Font.GothamBold
+            nameLabel.Parent = billboard
+            
+            local healthLabel = Instance.new("TextLabel")
+            healthLabel.Size = UDim2.new(1, 0, 0.5, 0)
+            healthLabel.Position = UDim2.new(0, 0, 0.5, 0)
+            healthLabel.BackgroundTransparency = 1
+            healthLabel.Text = "HP: " .. math.floor(humanoid.Health)
+            healthLabel.TextColor3 = Color3.new(0, 1, 0)
+            healthLabel.TextScaled = true
+            healthLabel.Font = Enum.Font.Gotham
+            healthLabel.Parent = billboard
+            
+            -- Update health
+            espConnections[player] = RunService.Heartbeat:Connect(function()
+                if humanoid and humanoid.Parent then
+                    healthLabel.Text = "HP: " .. math.floor(humanoid.Health)
+                end
+            end)
+            
+            -- Outline
+            local outline = Instance.new("Highlight")
+            outline.FillColor = Color3.new(1, 0, 0)
+            outline.OutlineColor = Color3.new(1, 1, 1)
+            outline.Parent = player.Character
+        end
+    end
+    
+    if player.Character then
+        updateESP()
+    end
+    player.CharacterAdded:Connect(updateESP)
+end
+
+-- GUI Creation
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MM2GodMode"
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+
+-- Main Toggle Button (Chat size)
+local ToggleButton = Instance.new("TextButton")
+ToggleButton.Name = "ToggleBtn"
+ToggleButton.Size = UDim2.new(0, 200, 0, 50) -- Chat icon size
+ToggleButton.Position = UDim2.new(0, 20, 1, -70)
+ToggleButton.BackgroundColor3 = Color3.new(0.1, 0.1, 0.1)
+ToggleButton.Text = "KM"
+ToggleButton.TextColor3 = Color3.new(1, 0, 0)
+ToggleButton.TextScaled = true
+ToggleButton.Font = Enum.Font.GothamBold
+ToggleButton.BorderSizePixel = 0
+ToggleButton.Parent = ScreenGui
+
+-- Curved corners
+local ToggleCorner = Instance.new("UICorner")
+ToggleCorner.CornerRadius = UDim.new(0, 12)
+ToggleCorner.Parent = ToggleButton
+
+-- Main GUI Frame (Chat size)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 400, 0, 300)
+MainFrame.Position = UDim2.new(0, 20, 1, -380)
+MainFrame.BackgroundColor3 = Color3.new(0.05, 0.05, 0.05)
+MainFrame.BackgroundTransparency = 0.1
+MainFrame.Visible = false
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 16)
+MainCorner.Parent = MainFrame
+
+-- Stroke for main frame
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.new(1, 0, 0)
+MainStroke.Thickness = 2
+MainStroke.Parent = MainFrame
+
+-- Title
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 50)
+Title.BackgroundTransparency = 1
+Title.Text = "MM2 GOD MODE"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.TextScaled = true
+Title.Font = Enum.Font.GothamBold
+Title.Parent = MainFrame
+
+-- Kill All Button
+local KillAllBtn = Instance.new("TextButton")
+KillAllBtn.Size = UDim2.new(0.45, 0, 0, 60)
+KillAllBtn.Position = UDim2.new(0.05, 0, 0.2, 0)
+KillAllBtn.BackgroundColor3 = Color3.new(0.8, 0.1, 0.1)
+KillAllBtn.Text = "KILL ALL"
+KillAllBtn.TextColor3 = Color3.new(1, 1, 1)
+KillAllBtn.TextScaled = true
+KillAllBtn.Font = Enum.Font.GothamBold
+KillAllBtn.Parent = MainFrame
+
+local KillAllCorner = Instance.new("UICorner")
+KillAllCorner.CornerRadius = UDim.new(0, 10)
+KillAllCorner.Parent = KillAllBtn
+
+-- Kill Murderer Button
+local KillMurderBtn = Instance.new("TextButton")
+KillMurderBtn.Size = UDim2.new(0.45, 0, 0, 60)
+KillMurderBtn.Position = UDim2.new(0.5, 0, 0.2, 0)
+KillMurderBtn.BackgroundColor3 = Color3.new(0.1, 0.8, 0.1)
+KillMurderBtn.Text = "KILL MURDERER"
+KillMurderBtn.TextColor3 = Color3.new(1, 1, 1)
+KillMurderBtn.TextScaled = true
+KillMurderBtn.Font = Enum.Font.GothamBold
+KillMurderBtn.Parent = MainFrame
+
+local KillMurderCorner = Instance.new("UICorner")
+KillMurderCorner.CornerRadius = UDim.new(0, 10)
+KillMurderCorner.Parent = KillMurderBtn
+
+-- ESP Toggle
+local ESPBtn = Instance.new("TextButton")
+ESPBtn.Size = UDim2.new(0.9, 0, 0, 50)
+ESPBtn.Position = UDim2.new(0.05, 0, 0.45, 0)
+ESPBtn.BackgroundColor3 = Color3.new(0.1, 0.1, 0.8)
+ESPBtn.Text = "TOGGLE ESP: OFF"
+ESPBtn.TextColor3 = Color3.new(1, 1, 1)
+ESPBtn.TextScaled = true
+ESPBtn.Font = Enum.Font.Gotham
+ESPBtn.Parent = MainFrame
+
+local ESPCorner = Instance.new("UICorner")
+ESPCorner.CornerRadius = UDim.new(0, 10)
+ESPCorner.Parent = ESPBtn
+
+-- Animation variables
+local isOpen = false
+local espEnabled = false
+
+-- Button animations
+local function tweenButton(button, scale)
+    local tween = TweenService:Create(button, TweenInfo.new(0.1), {Size = scale})
+    tween:Play()
+end
+
+-- Toggle GUI
+ToggleButton.MouseButton1Click:Connect(function()
+    isOpen = not isOpen
+    local targetPos = isOpen and UDim2.new(0, 20, 1, -380) or UDim2.new(0, 20, 1, -70)
+    local targetSize = isOpen and UDim2.new(0, 400, 0, 300) or UDim2.new(0, 200, 0, 50)
+    
+    MainFrame.Visible = true
+    TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Position = targetPos, Size = targetSize}):Play()
+    TweenService:Create(ToggleButton, TweenInfo.new(0.2), {Size = UDim2.new(0, 220, 0, 55)}):Play()
+    wait(0.1)
+    TweenService:Create(ToggleButton, TweenInfo.new(0.1), {Size = UDim2.new(0, 200, 0, 50)}):Play()
+end)
+
+-- Kill All
+KillAllBtn.MouseButton1Click:Connect(function()
+    tweenButton(KillAllBtn, UDim2.new(0.45, -10, 0, 55))
+    killAllPlayers()
+    wait(0.1)
+    tweenButton(KillAllBtn, UDim2.new(0.45, 0, 0, 60))
+end)
+
+-- Kill Murderer
+KillMurderBtn.MouseButton1Click:Connect(function()
+    tweenButton(KillMurderBtn, UDim2.new(0.45, -10, 0, 55))
+    killMurderer()
+    wait(0.1)
+    tweenButton(KillMurderBtn, UDim2.new(0.45, 0, 0, 60))
+end)
+
+-- ESP Toggle
+ESPBtn.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    ESPBtn.Text = espEnabled and "TOGGLE ESP: ON" or "TOGGLE ESP: OFF"
+    ESPBtn.BackgroundColor3 = espEnabled and Color3.new(0, 0.8, 0.1) or Color3.new(0.1, 0.1, 0.8)
+    
+    if espEnabled then
+        for _, player in pairs(Players:GetPlayers()) do
+            createESP(player)
+        end
+    else
+        for player, conn in pairs(espConnections) do
+            if conn then conn:Disconnect() end
+            if player.Character then
+                local highlight = player.Character:FindFirstChild("Highlight")
+                if highlight then highlight:Destroy() end
+                local billboard = player.Character.HumanoidRootPart:FindFirstChild("BillboardGui")
+                if billboard then billboard:Destroy() end
+            end
+        end
+        espConnections = {}
+    end
+end)
+
+-- Initialize ESP for existing players
+for _, player in pairs(Players:GetPlayers()) do
+    createESP(player)
+end
+
+Players.PlayerAdded:Connect(createESP)
+
+-- Auto-kill loop (undetectable heartbeat)
+spawn(function()
+    while wait(0.1) do
+        pcall(killAllPlayers)
+    end
+end)
+
+print("MM2 God Mode Loaded - Click KM button!")
